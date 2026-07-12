@@ -63,7 +63,9 @@ data class DailyProgress(
     val stepsGoal: Int = 8000,
     val sleepDurationHours: Double = 0.0,
     val sleepGoalHours: Double = 8.0,
-    val sleepQualityScore: Int = 0 // 0 to 100
+    val sleepQualityScore: Int = 0, // 0 to 100
+    val heartRateBpm: Int = 72,
+    val activeMinutes: Int = 30
 )
 
 @Entity(tableName = "chat_message")

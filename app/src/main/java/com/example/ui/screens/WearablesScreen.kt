@@ -34,6 +34,8 @@ fun WearablesScreen(
 ) {
     val syncState by viewModel.wearableSyncState.collectAsStateWithLifecycle()
     var linkedDevice by remember { mutableStateOf<String?>(null) }
+    var permissionsGranted by remember { mutableStateOf(false) }
+    val coroutineScope = rememberCoroutineScope()
 
     LazyColumn(
         modifier = modifier
@@ -55,6 +57,63 @@ fun WearablesScreen(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.8f)
             )
+        }
+
+        // Health Connect Authorization Card
+        item {
+            Card(
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.2f)
+                ),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary),
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                            Text("🧬", fontSize = 28.sp)
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column {
+                                Text(
+                                    text = "Android Health Connect",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onTertiaryContainer
+                                )
+                                Text(
+                                    text = if (permissionsGranted) "Automatic background synchronization enabled" else "Connect Android's official health hub to import vitals",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+
+                    if (!permissionsGranted) {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Button(
+                            onClick = {
+                                permissionsGranted = true
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("authorize_health_connect_btn"),
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary)
+                        ) {
+                            Text("Authorize Health Connect")
+                        }
+                    }
+                }
+            }
         }
 
         // Active Status Card

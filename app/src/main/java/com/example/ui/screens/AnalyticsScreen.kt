@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import android.content.Intent
 import java.util.Locale
+import java.text.SimpleDateFormat
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -62,6 +63,7 @@ fun AnalyticsScreen(
 
     val daysOfWeek = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
     val selectedDays = remember { mutableStateListOf<String>() }
+    var selectedTrendMetric by remember { mutableStateOf("Steps") }
 
     LazyColumn(
         modifier = modifier
@@ -149,20 +151,76 @@ fun AnalyticsScreen(
                 shape = RoundedCornerShape(16.dp)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
-                        text = "Weekly Wellness Metrics Analytics",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = "Steps performance tracking chart",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text(
+                                text = "Weekly Trends Report",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "Filter metrics imported from wearables",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    // Metric Filter Chips
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        val metrics = listOf("Steps", "Sleep", "Vitals", "BMI")
+                        metrics.forEach { metric ->
+                            FilterChip(
+                                selected = selectedTrendMetric == metric,
+                                onClick = { selectedTrendMetric = metric },
+                                label = { Text(metric) },
+                                modifier = Modifier.testTag("trend_chip_$metric")
+                            )
+                        }
+                    }
+
                     Spacer(modifier = Modifier.height(16.dp))
 
                     val primaryColor = MaterialTheme.colorScheme.primary
                     val secondaryColor = MaterialTheme.colorScheme.secondary
+
+                    val sortedProgress = allDailyProgress.sortedBy { it.dateString }.takeLast(7)
+                    val days = if (sortedProgress.isEmpty()) {
+                        listOf("Mon" to 0.4f, "Tue" to 0.7f, "Wed" to 0.5f, "Thu" to 0.9f, "Fri" to 0.6f, "Sat" to 0.8f, "Sun" to 0.3f)
+                    } else {
+                        val sdfInput = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+                        val sdfOutput = SimpleDateFormat("EEE", Locale.US)
+                        sortedProgress.map { prog ->
+                            val label = try {
+                                val date = sdfInput.parse(prog.dateString)
+                                if (date != null) sdfOutput.format(date) else prog.dateString
+                            } catch (e: Exception) {
+                                prog.dateString
+                            }
+
+                            val fraction = when (selectedTrendMetric) {
+                                "Steps" -> (prog.stepsWalked.toFloat() / 10000f).coerceIn(0.1f, 1.2f)
+                                "Sleep" -> (prog.sleepDurationHours.toFloat() / 8.0f).coerceIn(0.1f, 1.2f)
+                                "Vitals" -> (prog.heartRateBpm.toFloat() / 100f).coerceIn(0.1f, 1.2f)
+                                "BMI" -> {
+                                    val profileBmi = viewModel.userProfile.value?.bmiValue ?: 22.4
+                                    val variation = (prog.stepsWalked - 7000) / 100000.0
+                                    (((profileBmi + variation).toFloat() - 10f) / 25f).coerceIn(0.1f, 1.2f)
+                                }
+                                else -> 0.5f
+                            }
+                            label to fraction
+                        }
+                    }
 
                     Canvas(
                         modifier = Modifier
@@ -180,19 +238,17 @@ fun AnalyticsScreen(
                             strokeWidth = 2f
                         )
 
-                        // Mock values for days of week
-                        val barValues = listOf(0.4f, 0.7f, 0.5f, 0.9f, 0.6f, 0.8f, 0.3f)
-                        val barCount = barValues.size
+                        val barCount = days.size
                         val barWidth = 32.dp.toPx()
                         val spacing = (canvasWidth - (barWidth * barCount)) / (barCount + 1)
 
                         for (i in 0 until barCount) {
                             val xOffset = spacing + i * (barWidth + spacing)
-                            val barHeight = barValues[i] * canvasHeight
+                            val barHeight = days[i].second * canvasHeight * 0.8f // keep 20% negative space on top
                             val yOffset = canvasHeight - barHeight
 
                             drawRoundRect(
-                                color = if (i == 3) primaryColor else secondaryColor.copy(alpha = 0.7f),
+                                color = if (i == barCount - 1) primaryColor else secondaryColor.copy(alpha = 0.7f),
                                 topLeft = Offset(xOffset, yOffset),
                                 size = Size(barWidth, barHeight),
                                 cornerRadius = CornerRadius(8.dp.toPx(), 8.dp.toPx())
@@ -200,19 +256,46 @@ fun AnalyticsScreen(
                         }
                     }
 
+                    Spacer(modifier = Modifier.height(4.dp))
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        daysOfWeek.forEach { day ->
+                        days.forEach { dayInfo ->
                             Text(
-                                text = day,
+                                text = dayInfo.first,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.width(36.dp),
                                 textAlign = TextAlign.Center
                             )
                         }
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    // Metric summary values description
+                    val latestDay = sortedProgress.lastOrNull()
+                    if (latestDay != null) {
+                        val metricText = when (selectedTrendMetric) {
+                            "Steps" -> "${latestDay.stepsWalked} / ${latestDay.stepsGoal} steps"
+                            "Sleep" -> "${latestDay.sleepDurationHours} hrs (Quality: ${latestDay.sleepQualityScore}%)"
+                            "Vitals" -> "${latestDay.heartRateBpm} bpm (Wearable Average)"
+                            "BMI" -> {
+                                val bmi = viewModel.userProfile.value?.bmiValue ?: 22.4
+                                "${String.format(Locale.US, "%.1f", bmi)} (${getBmiCategory(bmi)})"
+                            }
+                            else -> ""
+                        }
+                        Text(
+                            text = "Today's Status: $metricText",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.fillMaxWidth(),
+                            textAlign = TextAlign.Center
+                        )
                     }
                 }
             }
@@ -766,3 +849,13 @@ data class BadgeTemplate(
     val description: String,
     val iconName: String
 )
+
+private fun getBmiCategory(bmi: Double): String {
+    return when {
+        bmi <= 0.0 -> "Unknown"
+        bmi < 18.5 -> "Underweight"
+        bmi < 25.0 -> "Healthy"
+        bmi < 30.0 -> "Overweight"
+        else -> "Obese"
+    }
+}

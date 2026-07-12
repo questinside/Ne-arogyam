@@ -36,6 +36,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.model.FoodLog
 import com.example.ui.viewmodel.HealthViewModel
 import java.io.ByteArrayOutputStream
+import androidx.compose.ui.graphics.asImageBitmap
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -47,6 +48,9 @@ fun FoodLogScreen(
     val foodLogs by viewModel.foodLogs.collectAsStateWithLifecycle()
     val foodSummary by viewModel.foodSummary.collectAsStateWithLifecycle()
     val isLoggingFood by viewModel.isLoggingFood.collectAsStateWithLifecycle()
+    val scannedResult by viewModel.scannedFoodResult.collectAsStateWithLifecycle()
+    val scannedPhotoBase64 by viewModel.scannedFoodPhotoBase64.collectAsStateWithLifecycle()
+    val context = androidx.compose.ui.platform.LocalContext.current
 
     var showAddForm by remember { mutableStateOf(false) }
     var foodName by remember { mutableStateOf("") }
@@ -300,28 +304,95 @@ fun FoodLogScreen(
                         contract = ActivityResultContracts.TakePicturePreview()
                     ) { bitmap ->
                         if (bitmap != null) {
-                            val baos = ByteArrayOutputStream()
+                            val baos = java.io.ByteArrayOutputStream()
                             bitmap.compress(Bitmap.CompressFormat.JPEG, 80, baos)
                             val byteArray = baos.toByteArray()
                             val base64 = Base64.encodeToString(byteArray, Base64.DEFAULT)
-                            viewModel.analyzeAndLogFoodWithPhoto(base64, "Lunch")
+                            viewModel.analyzeFoodPhotoOnly(base64)
+                        }
+                    }
+
+                    val cameraPermissionLauncher = rememberLauncherForActivityResult(
+                        contract = ActivityResultContracts.RequestPermission()
+                    ) { isGranted ->
+                        if (isGranted) {
+                            try {
+                                cameraLauncher.launch()
+                            } catch (e: Exception) {
+                                android.widget.Toast.makeText(context, "Failed to open camera: ${e.message}", android.widget.Toast.LENGTH_LONG).show()
+                            }
+                        } else {
+                            android.widget.Toast.makeText(context, "Camera permission is required to take food photos", android.widget.Toast.LENGTH_LONG).show()
+                        }
+                    }
+
+                    val galleryLauncher = rememberLauncherForActivityResult(
+                        contract = ActivityResultContracts.GetContent()
+                    ) { uri ->
+                        if (uri != null) {
+                            try {
+                                val contentResolver = context.contentResolver
+                                val inputStream = contentResolver.openInputStream(uri)
+                                val bitmap = android.graphics.BitmapFactory.decodeStream(inputStream)
+                                if (bitmap != null) {
+                                    val baos = java.io.ByteArrayOutputStream()
+                                    bitmap.compress(Bitmap.CompressFormat.JPEG, 80, baos)
+                                    val byteArray = baos.toByteArray()
+                                    val base64 = Base64.encodeToString(byteArray, Base64.DEFAULT)
+                                    viewModel.analyzeFoodPhotoOnly(base64)
+                                }
+                            } catch (e: Exception) {
+                                android.util.Log.e("FoodLogScreen", "Error reading gallery image", e)
+                            }
                         }
                     }
 
                     Text(
-                        text = "Take a picture of your food to have Gemini extract ingredients and calories instantly!",
+                        text = "Take a picture of your food or select a photo from your gallery to have Gemini AI instantly extract calories and nutritional macros!",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
                     )
 
-                    Button(
-                        onClick = { cameraLauncher.launch() },
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(imageVector = Icons.Filled.AddAPhoto, contentDescription = null)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Take Photo")
+                        Button(
+                            onClick = {
+                                val hasPermission = androidx.core.content.ContextCompat.checkSelfPermission(
+                                    context,
+                                    android.Manifest.permission.CAMERA
+                                ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+
+                                if (hasPermission) {
+                                    try {
+                                        cameraLauncher.launch()
+                                    } catch (e: Exception) {
+                                        android.widget.Toast.makeText(context, "Failed to open camera: ${e.message}", android.widget.Toast.LENGTH_LONG).show()
+                                    }
+                                } else {
+                                    cameraPermissionLauncher.launch(android.Manifest.permission.CAMERA)
+                                }
+                            },
+                            modifier = Modifier.weight(1f).testTag("take_photo_btn"),
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Icon(imageVector = Icons.Filled.AddAPhoto, contentDescription = null)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Take Photo", fontSize = 13.sp)
+                        }
+
+                        Button(
+                            onClick = { galleryLauncher.launch("image/*") },
+                            modifier = Modifier.weight(1f).testTag("upload_photo_btn"),
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Icon(imageVector = Icons.Filled.Image, contentDescription = null)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Gallery", fontSize = 13.sp)
+                        }
                     }
 
                     Text(
@@ -363,10 +434,7 @@ fun FoodLogScreen(
                                 emoji = "🥗",
                                 description = "Fresh salad & salmon",
                                 onClick = {
-                                    viewModel.analyzeAndLogFoodWithPhoto(
-                                        base64Photo = MOCK_SALMON_BOWL_BASE64,
-                                        mealType = "Lunch"
-                                    )
+                                    viewModel.analyzeFoodPhotoOnly(MOCK_SALMON_BOWL_BASE64)
                                 },
                                 modifier = Modifier.weight(1f)
                             )
@@ -375,10 +443,7 @@ fun FoodLogScreen(
                                 emoji = "🥑",
                                 description = "Whole wheat toast",
                                 onClick = {
-                                    viewModel.analyzeAndLogFoodWithPhoto(
-                                        base64Photo = MOCK_AVOCADO_TOAST_BASE64,
-                                        mealType = "Breakfast"
-                                    )
+                                    viewModel.analyzeFoodPhotoOnly(MOCK_AVOCADO_TOAST_BASE64)
                                 },
                                 modifier = Modifier.weight(1f)
                             )
@@ -604,6 +669,237 @@ fun FoodLogScreen(
             }
         }
     }
+
+    if (scannedPhotoBase64 != null) {
+        var selectedMealTypeForScan by remember { mutableStateOf("Lunch") }
+
+        AlertDialog(
+            onDismissRequest = { viewModel.clearScannedFoodResult() },
+            confirmButton = {
+                if (scannedResult != null) {
+                    Button(
+                        onClick = {
+                            val result = scannedResult!!
+                            viewModel.logFoodDirect(
+                                name = result.foodName,
+                                mealType = selectedMealTypeForScan,
+                                calories = result.calories,
+                                protein = result.protein,
+                                carbs = result.carbs,
+                                fat = result.fat,
+                                base64Photo = scannedPhotoBase64
+                            )
+                            viewModel.clearScannedFoodResult()
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                    ) {
+                        Text("Add to Log", fontWeight = FontWeight.Bold)
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { viewModel.clearScannedFoodResult() }
+                ) {
+                    Text("Cancel", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            title = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Star,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(24.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = if (scannedResult == null) "AI Photo Scanning..." else "AI Calorie Results",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    // Render captured photo
+                    val scannedBitmap = remember(scannedPhotoBase64) {
+                        if (scannedPhotoBase64 != null) {
+                            try {
+                                val decodedBytes = Base64.decode(scannedPhotoBase64, Base64.DEFAULT)
+                                android.graphics.BitmapFactory.decodeByteArray(decodedBytes, 0, decodedBytes.size)
+                            } catch (e: Exception) {
+                                null
+                            }
+                        } else null
+                    }
+
+                    if (scannedBitmap != null) {
+                        Box(
+                            modifier = Modifier
+                                .size(140.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .border(2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                        ) {
+                            Image(
+                                bitmap = scannedBitmap.asImageBitmap(),
+                                contentDescription = "Scanned Meal",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(16.dp))
+                    }
+
+                    if (scannedResult == null) {
+                        // Scanning loader
+                        CircularProgressIndicator(
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(40.dp)
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text(
+                            text = "Gemini AI is analyzing the dish pixels, estimating volume, and calculating nutrition macros...",
+                            style = MaterialTheme.typography.bodyMedium,
+                            textAlign = TextAlign.Center,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        val result = scannedResult!!
+
+                        // Detected Food details
+                        Text(
+                            text = result.foodName,
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            textAlign = TextAlign.Center,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        // Big Calorie Badge
+                        Card(
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.primaryContainer
+                            ),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text(
+                                    text = "${result.calories}",
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    fontWeight = FontWeight.Black,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                                Text(
+                                    text = "ESTIMATED KCAL",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        // Macros Breakdown Row
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceEvenly
+                        ) {
+                            MacroBadge("Protein", "${result.protein}g", MaterialTheme.colorScheme.secondary)
+                            MacroBadge("Carbs", "${result.carbs}g", MaterialTheme.colorScheme.tertiary)
+                            MacroBadge("Fat", "${result.fat}g", MaterialTheme.colorScheme.error)
+                        }
+
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        // Health Message
+                        Text(
+                            text = result.healthMessage,
+                            style = MaterialTheme.typography.bodySmall,
+                            textAlign = TextAlign.Center,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        // Select Meal Type for logging
+                        Text(
+                            text = "Categorize Meal Type",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            listOf("Breakfast", "Lunch", "Dinner", "Snack").forEach { type ->
+                                val selected = selectedMealTypeForScan == type
+                                FilterChip(
+                                    selected = selected,
+                                    onClick = { selectedMealTypeForScan = type },
+                                    label = { Text(type, fontSize = 11.sp) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            shape = RoundedCornerShape(24.dp),
+            containerColor = MaterialTheme.colorScheme.surface
+        )
+    }
+}
+
+@Composable
+fun MacroBadge(
+    label: String,
+    value: String,
+    color: Color
+) {
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = color.copy(alpha = 0.1f)
+        ),
+        border = BorderStroke(1.dp, color.copy(alpha = 0.3f)),
+        shape = RoundedCornerShape(8.dp),
+        modifier = Modifier.width(72.dp)
+    ) {
+        Column(
+            modifier = Modifier.padding(vertical = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = color
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
 }
 
 @Composable
@@ -611,6 +907,17 @@ fun LoggedFoodRow(
     log: FoodLog,
     onDelete: () -> Unit
 ) {
+    val decodedBitmap = remember(log.photoBase64) {
+        if (log.photoBase64 != null) {
+            try {
+                val decodedBytes = Base64.decode(log.photoBase64, Base64.DEFAULT)
+                android.graphics.BitmapFactory.decodeByteArray(decodedBytes, 0, decodedBytes.size)
+            } catch (e: Exception) {
+                null
+            }
+        } else null
+    }
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -633,19 +940,17 @@ fun LoggedFoodRow(
                 // Photo indicator or meal emoji
                 Box(
                     modifier = Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(
-                            if (log.photoBase64 != null) MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
-                            else MaterialTheme.colorScheme.secondaryContainer
-                        ),
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(MaterialTheme.colorScheme.secondaryContainer),
                     contentAlignment = Alignment.Center
                 ) {
-                    if (log.photoBase64 != null) {
-                        Icon(
-                            imageVector = Icons.Default.Star,
-                            contentDescription = "Gemini photo scan log",
-                            tint = MaterialTheme.colorScheme.primary
+                    if (decodedBitmap != null) {
+                        Image(
+                            bitmap = decodedBitmap.asImageBitmap(),
+                            contentDescription = "Logged meal photo",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
                         )
                     } else {
                         Text(
@@ -656,7 +961,7 @@ fun LoggedFoodRow(
                                 "snack" -> "🍎"
                                 else -> "🍽️"
                             },
-                            fontSize = 20.sp
+                            fontSize = 22.sp
                         )
                     }
                 }

@@ -444,6 +444,134 @@ fun DashboardScreen(
             }
         }
 
+        // 4c. Wearable Vitals Bento Cards (Heart Rate & Active Minutes side-by-side)
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // Heart Rate Card
+                Card(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(150.dp)
+                        .clickable { onNavigateToWearables() }
+                        .testTag("dashboard_heart_rate_card"),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF2F2)), // Warm light pink-red for heart rate
+                    shape = RoundedCornerShape(28.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "Heart Rate",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF6B1B1B)
+                        )
+                        
+                        Column {
+                            val bpmValue = dailyProgress.heartRateBpm.coerceAtLeast(60)
+                            Row(verticalAlignment = Alignment.Bottom) {
+                                Text(
+                                    text = "$bpmValue",
+                                    style = MaterialTheme.typography.titleLarge.copy(fontSize = 28.sp),
+                                    fontWeight = FontWeight.Black,
+                                    color = Color(0xFF6B1B1B)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = "bpm",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color(0xFF6B1B1B).copy(alpha = 0.7f),
+                                    modifier = Modifier.padding(bottom = 4.dp)
+                                )
+                            }
+                            Text(
+                                text = "Resting/Active Sync",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color(0xFF6B1B1B).copy(alpha = 0.6f)
+                            )
+                        }
+
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(text = "❤️", fontSize = 16.sp)
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Live Wearable",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF6B1B1B)
+                            )
+                        }
+                    }
+                }
+
+                // Active Minutes Card
+                Card(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(150.dp)
+                        .clickable { onNavigateToWearables() }
+                        .testTag("dashboard_active_minutes_card"),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFFF0FDF4)), // Fresh light green for active minutes
+                    shape = RoundedCornerShape(28.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "Activity",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF14532D)
+                        )
+                        
+                        Column {
+                            val activeMin = dailyProgress.activeMinutes
+                            Row(verticalAlignment = Alignment.Bottom) {
+                                Text(
+                                    text = "$activeMin",
+                                    style = MaterialTheme.typography.titleLarge.copy(fontSize = 28.sp),
+                                    fontWeight = FontWeight.Black,
+                                    color = Color(0xFF14532D)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = "mins",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color(0xFF14532D).copy(alpha = 0.7f),
+                                    modifier = Modifier.padding(bottom = 4.dp)
+                                )
+                            }
+                            Text(
+                                text = "Target: 45 mins",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color(0xFF14532D).copy(alpha = 0.6f)
+                            )
+                        }
+
+                        // Compact activity progress indicator
+                        LinearProgressIndicator(
+                            progress = { (dailyProgress.activeMinutes.toFloat() / 45f).coerceIn(0f, 1f) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(3.dp)),
+                            color = Color(0xFF16A34A),
+                            trackColor = Color(0xFFDCFCE7)
+                        )
+                    }
+                }
+            }
+        }
+
         // 4b. Sleep Tracking Card (Bento Style)
         item {
             var showSleepDialog by remember { mutableStateOf(false) }

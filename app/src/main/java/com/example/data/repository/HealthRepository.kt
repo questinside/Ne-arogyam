@@ -110,6 +110,92 @@ class HealthRepository(private val healthDao: HealthDao) {
         }
     }
 
+    suspend fun prepopulateDailyProgressIfEmpty() {
+        val existing = healthDao.getAllDailyProgressDirect()
+        if (existing.size <= 1) {
+            val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+            val cal = Calendar.getInstance()
+            for (i in 0 until 7) {
+                val dateStr = sdf.format(cal.time)
+                val current = healthDao.getDailyProgressDirect(dateStr)
+                if (current == null) {
+                    val steps = when (i) {
+                        0 -> 7200
+                        1 -> 8400
+                        2 -> 5300
+                        3 -> 9600
+                        4 -> 6800
+                        5 -> 10200
+                        6 -> 4900
+                        else -> 8000
+                    }
+                    val sleep = when (i) {
+                        0 -> 7.2
+                        1 -> 8.0
+                        2 -> 6.5
+                        3 -> 7.8
+                        4 -> 8.5
+                        5 -> 6.8
+                        6 -> 7.0
+                        else -> 8.0
+                    }
+                    val sleepQuality = when (i) {
+                        0 -> 78
+                        1 -> 88
+                        2 -> 62
+                        3 -> 84
+                        4 -> 92
+                        5 -> 70
+                        6 -> 75
+                        else -> 80
+                    }
+                    val hr = when (i) {
+                        0 -> 72
+                        1 -> 68
+                        2 -> 76
+                        3 -> 71
+                        4 -> 65
+                        5 -> 74
+                        6 -> 78
+                        else -> 70
+                    }
+                    val activeMin = when (i) {
+                        0 -> 35
+                        1 -> 45
+                        2 -> 20
+                        3 -> 55
+                        4 -> 30
+                        5 -> 60
+                        6 -> 15
+                        else -> 30
+                    }
+                    val water = when (i) {
+                        0 -> 1500
+                        1 -> 2250
+                        2 -> 1000
+                        3 -> 2000
+                        4 -> 2500
+                        5 -> 1800
+                        6 -> 1200
+                        else -> 2000
+                    }
+                    healthDao.insertDailyProgress(
+                        DailyProgress(
+                            dateString = dateStr,
+                            stepsWalked = steps,
+                            sleepDurationHours = sleep,
+                            sleepQualityScore = sleepQuality,
+                            heartRateBpm = hr,
+                            activeMinutes = activeMin,
+                            waterIntakeMl = water
+                        )
+                    )
+                }
+                cal.add(Calendar.DAY_OF_YEAR, -1)
+            }
+        }
+    }
+
     suspend fun completeYogaSession(routineId: String, dateString: String) {
         val existingLog = healthDao.getYogaLogForRoutineAndDate(routineId, dateString)
         if (existingLog == null) {
@@ -199,6 +285,13 @@ class HealthRepository(private val healthDao: HealthDao) {
     suspend fun recordSleep(dateString: String, durationHours: Double, qualityScore: Int) {
         val current = healthDao.getDailyProgressDirect(dateString) ?: DailyProgress(dateString = dateString)
         val updated = current.copy(sleepDurationHours = durationHours, sleepQualityScore = qualityScore)
+        healthDao.insertDailyProgress(updated)
+        checkAndAwardBadges()
+    }
+
+    suspend fun recordHeartRateAndActivity(dateString: String, heartRate: Int, activeMinutes: Int) {
+        val current = healthDao.getDailyProgressDirect(dateString) ?: DailyProgress(dateString = dateString)
+        val updated = current.copy(heartRateBpm = heartRate, activeMinutes = activeMinutes)
         healthDao.insertDailyProgress(updated)
         checkAndAwardBadges()
     }
