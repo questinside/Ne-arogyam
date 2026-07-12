@@ -35,6 +35,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import android.webkit.WebView
 import android.webkit.WebChromeClient
 import android.webkit.WebViewClient
+import android.util.Log
 
 data class YogaShortReference(
     val title: String,
@@ -48,47 +49,47 @@ data class YogaShortReference(
 
 val YOGA_SHORTS = listOf(
     YogaShortReference(
-        title = "Perfect Sun Salutation Alignment",
-        duration = "0:58",
-        description = "Learn the exact alignment for the transition between Plank, Cobra, and Downward Dog in Surya Namaskar.",
-        videoId = "7Iq_uWbL49w",
-        instructor = "Elena Brower",
+        title = "Perfect Sun Salutation Flow",
+        duration = "15:00",
+        description = "Learn the exact alignment for the transition between Plank, Cobra, and Downward Dog with Adriene.",
+        videoId = "TXUu7O1S8_Y",
+        instructor = "Yoga With Adriene",
         category = "Postures",
         thumbnailEmoji = "☀️"
     ),
     YogaShortReference(
         title = "3 Golden Rules for Warrior Poses",
-        duration = "0:45",
+        duration = "20:00",
         description = "Avoid knee strain and open your hips fully with these simple adjustments for Warrior I and Warrior II.",
-        videoId = "k1G03n9C1_4",
-        instructor = "Michael James",
+        videoId = "v7AYK98SgTw",
+        instructor = "Yoga With Adriene",
         category = "Strength",
         thumbnailEmoji = "🛡️"
     ),
     YogaShortReference(
         title = "Instant Lower Back Pain Relief",
-        duration = "0:50",
-        description = "Feeling stiff from sitting at your desk all day? Do this gentle 1-minute lower back release routine.",
-        videoId = "4pKly2IpTDI",
-        instructor = "Sarah Beth Yoga",
+        duration = "30:00",
+        description = "Feeling stiff from sitting at your desk all day? Do this gentle lower back release routine.",
+        videoId = "2KFbQfZtW84",
+        instructor = "Yoga With Adriene",
         category = "Therapeutic",
         thumbnailEmoji = "🩹"
     ),
     YogaShortReference(
-        title = "Power Yoga: Master Boat Pose",
-        duration = "0:55",
-        description = "Is your core trembling? Learn how to scale Boat Pose (Navasana) from beginner to advanced with safety tips.",
-        videoId = "v7AYK98SgTw",
-        instructor = "Travis Eliot",
-        category = "Core Strength",
-        thumbnailEmoji = "🛶"
+        title = "Deep Stretch & Flexibility Flow",
+        duration = "30:00",
+        description = "Is your core trembling? Learn how to scale and release your full body flexibility safely.",
+        videoId = "GLy2rYHwUqY",
+        instructor = "Yoga With Adriene",
+        category = "Flexibility",
+        thumbnailEmoji = "🧘‍♀️"
     ),
     YogaShortReference(
-        title = "Pranayama: Alternate Nostril Breathing",
-        duration = "1:00",
+        title = "10 Min Morning Stretch",
+        duration = "10:00",
         description = "Harmonize the left and right hemispheres of your brain. Perfect short guide for active meditation.",
-        videoId = "1G76R_k81eQ",
-        instructor = "Swami Satchidananda",
+        videoId = "4pKly2IpTDI",
+        instructor = "Yoga With Kassandra",
         category = "Mindfulness",
         thumbnailEmoji = "🌬️"
     )
@@ -111,11 +112,11 @@ fun YogaScreen(
 
     fun getRoutineVideoId(routineId: String): String {
         return when (routineId) {
-            "sun_salutation" -> "7Iq_uWbL49w"
-            "warrior_flow" -> "k1G03n9C1_4"
+            "sun_salutation" -> "TXUu7O1S8_Y"
+            "warrior_flow" -> "v7AYK98SgTw"
             "morning_energizer" -> "4pKly2IpTDI"
-            "core_power" -> "v7AYK98SgTw"
-            else -> "7Iq_uWbL49w"
+            "core_power" -> "GLy2rYHwUqY"
+            else -> "TXUu7O1S8_Y"
         }
     }
 
@@ -202,6 +203,275 @@ fun YogaScreen(
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
                                 )
+                            }
+                        }
+                    }
+                }
+
+                // Interactive YouTube Yoga Video Hub Card (Search Context & Popular Dropdown Selection)
+                item {
+                    val popularVideos by viewModel.popularVideos.collectAsStateWithLifecycle()
+                    val isSearchingVideos by viewModel.isSearchingVideos.collectAsStateWithLifecycle()
+                    var selectedVideoIndex by remember { mutableStateOf(0) }
+                    var customSearchQuery by remember { mutableStateOf("") }
+                    var dropdownExpanded by remember { mutableStateOf(false) }
+
+                    LaunchedEffect(popularVideos) {
+                        selectedVideoIndex = 0
+                    }
+
+                    val selectedVideo = popularVideos.getOrNull(selectedVideoIndex)
+
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("youtube_video_hub_card"),
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            // Header
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(40.dp)
+                                            .clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Tv,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Column {
+                                        Text(
+                                            text = "Yoga Video Reference Coach",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Text(
+                                            text = "Search context & select popular videos",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
+                                        )
+                                    }
+                                }
+                                if (isSearchingVideos) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(18.dp),
+                                        strokeWidth = 2.dp,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            }
+
+                            // WebView-based YouTube Video Player
+                            if (selectedVideo != null) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(200.dp)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(Color.Black)
+                                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp))
+                                ) {
+                                    YouTubeVideoPlayer(
+                                        videoId = selectedVideo.videoId,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                }
+
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    Text(
+                                        text = selectedVideo.title,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "${selectedVideo.channel} • ${selectedVideo.duration}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        TextButton(
+                                            onClick = {
+                                                try {
+                                                    val intent = android.content.Intent(
+                                                        android.content.Intent.ACTION_VIEW,
+                                                        android.net.Uri.parse("https://www.youtube.com/watch?v=${selectedVideo.videoId}")
+                                                    )
+                                                    context.startActivity(intent)
+                                                } catch (e: Exception) {
+                                                    Log.e("YogaScreen", "Could not open youtube app", e)
+                                                }
+                                            },
+                                            contentPadding = PaddingValues(0.dp)
+                                        ) {
+                                            Icon(imageVector = Icons.Default.OpenInNew, contentDescription = null, modifier = Modifier.size(12.dp))
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text("Open on YouTube", fontSize = 11.sp)
+                                        }
+                                    }
+                                    Text(
+                                        text = selectedVideo.description,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                                        maxLines = 2,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                    )
+                                }
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(180.dp)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text("No video matched your query. Try another search.")
+                                }
+                            }
+
+                            Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)))
+
+                            // Custom Context Search Bar
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                OutlinedTextField(
+                                    value = customSearchQuery,
+                                    onValueChange = { customSearchQuery = it },
+                                    placeholder = { Text("Search focus (e.g. Back pain, Core)", fontSize = 12.sp) },
+                                    singleLine = true,
+                                    modifier = Modifier
+                                        .weight(1.4f)
+                                        .height(52.dp)
+                                        .testTag("video_search_input"),
+                                    textStyle = MaterialTheme.typography.bodyMedium,
+                                    shape = RoundedCornerShape(12.dp),
+                                    trailingIcon = {
+                                        if (customSearchQuery.isNotEmpty()) {
+                                            IconButton(onClick = { customSearchQuery = "" }) {
+                                                Icon(imageVector = Icons.Default.Clear, contentDescription = "Clear", modifier = Modifier.size(16.dp))
+                                            }
+                                        }
+                                    }
+                                )
+
+                                Button(
+                                    onClick = {
+                                        viewModel.searchYogaVideos(customSearchQuery)
+                                    },
+                                    modifier = Modifier
+                                        .weight(0.9f)
+                                        .height(48.dp)
+                                        .testTag("video_search_submit"),
+                                    shape = RoundedCornerShape(12.dp),
+                                    contentPadding = PaddingValues(horizontal = 8.dp)
+                                ) {
+                                    Icon(imageVector = Icons.Default.Search, contentDescription = "Search", modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("Search", fontSize = 12.sp)
+                                }
+                            }
+
+                            // Popular Dropdown Selection (1 of 5 match)
+                            Box(modifier = Modifier.fillMaxWidth()) {
+                                OutlinedCard(
+                                    onClick = { dropdownExpanded = true },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("video_dropdown_trigger"),
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface)
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = "Select from matching videos (1/5):",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.primary,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                            Spacer(modifier = Modifier.height(2.dp))
+                                            Text(
+                                                text = selectedVideo?.title ?: "Select video",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1,
+                                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        Icon(
+                                            imageVector = if (dropdownExpanded) Icons.Default.ArrowDropUp else Icons.Default.ArrowDropDown,
+                                            contentDescription = "Toggle Dropdown",
+                                            tint = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                }
+
+                                DropdownMenu(
+                                    expanded = dropdownExpanded,
+                                    onDismissRequest = { dropdownExpanded = false },
+                                    modifier = Modifier
+                                        .fillMaxWidth(0.9f)
+                                        .background(MaterialTheme.colorScheme.surface)
+                                ) {
+                                    popularVideos.forEachIndexed { index, video ->
+                                        DropdownMenuItem(
+                                            text = {
+                                                Column {
+                                                    Text(
+                                                        text = "${index + 1}. ${video.title}",
+                                                        fontWeight = if (index == selectedVideoIndex) FontWeight.Bold else FontWeight.Normal,
+                                                        color = if (index == selectedVideoIndex) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                                        style = MaterialTheme.typography.bodyMedium
+                                                    )
+                                                    Text(
+                                                        text = "${video.channel} • ${video.duration}",
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                                                    )
+                                                }
+                                            },
+                                            onClick = {
+                                                selectedVideoIndex = index
+                                                dropdownExpanded = false
+                                            },
+                                            modifier = Modifier.testTag("video_dropdown_item_$index")
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -610,34 +880,38 @@ fun YouTubeShortsPlayer(videoId: String, modifier: Modifier = Modifier) {
     AndroidView(
         factory = { context ->
             WebView(context).apply {
-                settings.javaScriptEnabled = true
-                settings.mediaPlaybackRequiresUserGesture = false
-                settings.domStorageEnabled = true
+                settings.apply {
+                    javaScriptEnabled = true
+                    domStorageEnabled = true
+                    mediaPlaybackRequiresUserGesture = false
+                    useWideViewPort = true
+                    loadWithOverviewMode = true
+                    databaseEnabled = true
+                    userAgentString = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/114.0.0.0 Mobile Safari/537.36"
+                }
                 webChromeClient = WebChromeClient()
                 webViewClient = object : WebViewClient() {
                     override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
                         return false
                     }
                 }
-                // HTML structure containing YouTube embed
-                val html = """
-                    <html>
-                    <body style="margin:0;padding:0;background:#000;">
-                        <iframe width="100%" height="100%" 
-                            src="https://www.youtube.com/embed/$videoId?autoplay=1&modestbranding=1&rel=0" 
-                            title="YouTube video player" 
-                            frameborder="0" 
-                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" 
-                            allowfullscreen style="position:absolute;top:0;left:0;width:100%;height:100%;">
-                        </iframe>
-                    </body>
-                    </html>
-                """.trimIndent()
-                loadDataWithBaseURL("https://www.youtube.com", html, "text/html", "UTF-8", null)
+                val embedUrl = "https://www.youtube.com/embed/$videoId?autoplay=1&rel=0&modestbranding=1&fs=1"
+                loadUrl(embedUrl)
+            }
+        },
+        update = { webView ->
+            val embedUrl = "https://www.youtube.com/embed/$videoId?autoplay=1&rel=0&modestbranding=1&fs=1"
+            if (webView.url != embedUrl) {
+                webView.loadUrl(embedUrl)
             }
         },
         modifier = modifier
     )
+}
+
+@Composable
+fun YouTubeVideoPlayer(videoId: String, modifier: Modifier = Modifier) {
+    YouTubeShortsPlayer(videoId = videoId, modifier = modifier)
 }
 
 @Composable

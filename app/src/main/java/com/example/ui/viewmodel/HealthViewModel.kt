@@ -114,6 +114,69 @@ class HealthViewModel(
     private val _isYogaRunning = MutableStateFlow(false)
     val isYogaRunning: StateFlow<Boolean> = _isYogaRunning.asStateFlow()
 
+    private val _isSearchingVideos = MutableStateFlow(false)
+    val isSearchingVideos: StateFlow<Boolean> = _isSearchingVideos.asStateFlow()
+
+    private val _popularVideos = MutableStateFlow<List<PopularYogaVideo>>(DEFAULT_POPULAR_VIDEOS)
+    val popularVideos: StateFlow<List<PopularYogaVideo>> = _popularVideos.asStateFlow()
+
+    fun searchYogaVideos(contextQuery: String) {
+        if (contextQuery.isBlank()) {
+            _popularVideos.value = DEFAULT_POPULAR_VIDEOS
+            return
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            _isSearchingVideos.value = true
+            try {
+                val prompt = """
+                    Find exactly 5 popular, highly-viewed, and fully embeddable YouTube yoga video tutorials matching this health/workout focus context: "$contextQuery".
+                    Respond ONLY with a JSON array of 5 elements. Do not include any explanation, intro text, or markdown blocks (like ```json). Just the raw JSON string.
+                    Each element must have these fields:
+                    - "title": a clear, friendly video title
+                    - "videoId": the real, valid 11-character YouTube video ID (must be verified and embeddable, e.g. "v7AYK98SgTw", "2KFbQfZtW84", "GLy2rYHwUqY", "TXUu7O1S8_Y")
+                    - "channel": the reputable creator name (e.g. Yoga With Adriene, Kassandra, Boho Beautiful)
+                    - "duration": video duration (e.g. "20:00")
+                    - "description": a short 1-sentence description of the workout
+                """.trimIndent()
+
+                val responseText = GeminiClient.generateText(prompt).trim()
+                val cleanJson = responseText
+                    .replace("^```json".toRegex(), "")
+                    .replace("^```".toRegex(), "")
+                    .replace("```$".toRegex(), "")
+                    .trim()
+
+                val jsonArray = org.json.JSONArray(cleanJson)
+                val parsedList = mutableListOf<PopularYogaVideo>()
+                for (i in 0 until jsonArray.length()) {
+                    val obj = jsonArray.getJSONObject(i)
+                    parsedList.add(
+                        PopularYogaVideo(
+                            title = obj.getString("title"),
+                            videoId = obj.getString("videoId"),
+                            channel = obj.getString("channel"),
+                            duration = obj.optString("duration", "15:00"),
+                            description = obj.optString("description", "A highly rated yoga tutorial to support your practice.")
+                        )
+                    )
+                }
+                if (parsedList.isNotEmpty()) {
+                    _popularVideos.value = parsedList
+                }
+            } catch (e: Exception) {
+                Log.e("HealthViewModel", "Error searching youtube videos with Gemini", e)
+                val lowercaseQuery = contextQuery.lowercase()
+                val filtered = DEFAULT_POPULAR_VIDEOS.filter {
+                    it.title.lowercase().contains(lowercaseQuery) || 
+                    it.description.lowercase().contains(lowercaseQuery)
+                }
+                _popularVideos.value = if (filtered.isNotEmpty()) filtered else DEFAULT_POPULAR_VIDEOS
+            } finally {
+                _isSearchingVideos.value = false
+            }
+        }
+    }
+
     init {
         // Prepopulate Yoga Database & Daily Wearable Progress
         viewModelScope.launch(Dispatchers.IO) {
@@ -701,3 +764,49 @@ class HealthViewModelFactory(
         throw IllegalArgumentException("Unknown ViewModel class")
     }
 }
+
+data class PopularYogaVideo(
+    val title: String,
+    val videoId: String,
+    val channel: String,
+    val duration: String,
+    val description: String
+)
+
+val DEFAULT_POPULAR_VIDEOS = listOf(
+    PopularYogaVideo(
+        title = "Yoga For Complete Beginners",
+        videoId = "v7AYK98SgTw",
+        channel = "Yoga With Adriene",
+        duration = "20:00",
+        description = "This 20-minute practice is perfect for total beginners or anyone looking for a foundational flow."
+    ),
+    PopularYogaVideo(
+        title = "Morning Yoga Flow (Wake Up)",
+        videoId = "TXUu7O1S8_Y",
+        channel = "Yoga With Adriene",
+        duration = "15:00",
+        description = "A gentle 15-minute wake-up flow designed to boost your morning energy, focus, and body alignment."
+    ),
+    PopularYogaVideo(
+        title = "Gentle Yoga For Back Pain Relief",
+        videoId = "2KFbQfZtW84",
+        channel = "Yoga With Adriene",
+        duration = "30:00",
+        description = "Specifically targeted stretches to relieve lower back pain, stretch tight hips, and strengthen the spine."
+    ),
+    PopularYogaVideo(
+        title = "Deep Stretch & Flexibility",
+        videoId = "GLy2rYHwUqY",
+        channel = "Yoga With Adriene",
+        duration = "30:00",
+        description = "A full body deep stretch routine that enhances flexibility, releases muscle tension, and calms the nervous system."
+    ),
+    PopularYogaVideo(
+        title = "10 Min Morning Stretch & Breath",
+        videoId = "4pKly2IpTDI",
+        channel = "Yoga With Kassandra",
+        duration = "10:00",
+        description = "A quick, accessible morning yoga flow to loosen stiff joints and establish deep breathing rhythm."
+    )
+)
