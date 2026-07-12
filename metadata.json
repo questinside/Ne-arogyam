@@ -1,0 +1,8 @@
+{
+  "name": "Yoga & Habit Tracker",
+  "description": "A comprehensive health companion featuring yoga streak analytics, Gemini-powered food calorie detection, daily habit and exercise tracking, and a wellness chatbot.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
